@@ -53,6 +53,16 @@ const defaultFlats = () =>
         notes: "Initial default profile",
       },
     ],
+    ownershipHistory: [
+      {
+        id: `${item.flatNumber}-o1`,
+        owners: [item.residentName],
+        contacts: [item.contactInfo],
+        from: "",
+        to: "",
+        notes: "Initial owner profile",
+      },
+    ],
     vehicles: {
       car: 1,
       bike: 1,
@@ -156,26 +166,52 @@ const defaultData = {
 export const getDefaultData = () => JSON.parse(JSON.stringify(defaultData));
 
 export const loadSocietyData = () => {
-  const raw = localStorage.getItem(STORAGE_KEY);
+  if (typeof window === "undefined") return getDefaultData();
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return getDefaultData();
+  }
   if (!raw) return getDefaultData();
   try {
     const parsed = JSON.parse(raw);
     return {
       ...parsed,
       flats: (parsed.flats || []).map((flat) => {
-        if (Array.isArray(flat.residencyHistory) && flat.residencyHistory.length > 0) return flat;
-        return {
-          ...flat,
-          residencyHistory: [
-            {
-              id: `${flat.flatNumber}-legacy-1`,
-              type: flat.residencyTag || "Owner Resident",
-              from: flat.residencyFrom || "",
-              to: flat.residencyTo || "",
-              notes: flat.residencyNotes || "Migrated from single residency entry",
-            },
-          ],
-        };
+        let nextFlat = { ...flat };
+        if (!Array.isArray(nextFlat.residencyHistory) || nextFlat.residencyHistory.length === 0) {
+          nextFlat = {
+            ...nextFlat,
+            residencyHistory: [
+              {
+                id: `${flat.flatNumber}-legacy-1`,
+                type: flat.residencyTag || "Owner Resident",
+                from: flat.residencyFrom || "",
+                to: flat.residencyTo || "",
+                notes: flat.residencyNotes || "Migrated from single residency entry",
+              },
+            ],
+          };
+        }
+        if (!Array.isArray(nextFlat.ownershipHistory) || nextFlat.ownershipHistory.length === 0) {
+          const ownerName = flat.residentName || "";
+          const primaryContact = flat.contactInfo || "";
+          nextFlat = {
+            ...nextFlat,
+            ownershipHistory: [
+              {
+                id: `${flat.flatNumber}-owner-legacy-1`,
+                owners: ownerName ? [ownerName] : [],
+                contacts: primaryContact ? [primaryContact] : [],
+                from: "",
+                to: "",
+                notes: "Migrated from single owner/contact",
+              },
+            ],
+          };
+        }
+        return nextFlat;
       }),
     };
   } catch {
@@ -184,7 +220,12 @@ export const loadSocietyData = () => {
 };
 
 export const saveSocietyData = (data) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage errors and keep app usable.
+  }
 };
 
 export const resetSocietyData = () => {
@@ -193,9 +234,21 @@ export const resetSocietyData = () => {
   return fresh;
 };
 
-export const isAdminAuthed = () => localStorage.getItem(ADMIN_SESSION_KEY) === "true";
+export const isAdminAuthed = () => {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(ADMIN_SESSION_KEY) === "true";
+  } catch {
+    return false;
+  }
+};
 
 export const setAdminSession = (flag) => {
-  localStorage.setItem(ADMIN_SESSION_KEY, flag ? "true" : "false");
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(ADMIN_SESSION_KEY, flag ? "true" : "false");
+  } catch {
+    // Ignore storage errors and keep app usable.
+  }
 };
 
